@@ -23,7 +23,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'foto',
     ];
 
-    public function getFotoUrlAttribute(): string
+    public function getFotoUrlAttribute(): ?string
     {
         if (!empty($this->foto)) {
             if (str_starts_with($this->foto, 'http://') || str_starts_with($this->foto, 'https://')) {
@@ -32,7 +32,7 @@ class User extends Authenticatable implements MustVerifyEmail
             return asset(ltrim($this->foto, '/'));
         }
 
-        return asset('images/kapster/default.jpg');
+        return null;
     }
 
     protected $hidden = [

@@ -375,7 +375,7 @@ new #[Layout('components.layouts.admin')] #[Title('Antrean Terpadu - Ran Cukurin
         }
 
         try {
-            $dummyEmail = 'walkin_' . time() . '_' . Str::random(5) . '@rancukurin.local';
+            $dummyEmail = 'walkin_' . time() . '_' . Str::random(5) . '@gmail.com';
             $user = User::create([
                 'nama' => $this->walkInName . ' (Walk-In)',
                 'email' => $dummyEmail,

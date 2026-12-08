@@ -47,11 +47,6 @@ class DataDummyBaruSeeder extends Seeder
             $users['Pemilik']->assignRole('Pemilik');
 
             // Kapster
-            $kapsterFotos = [
-                '/images/kapster/kapster-1.jpg',
-                '/images/kapster/kapster-2.jpg',
-                '/images/kapster/kapster-3.jpg',
-            ];
             for ($i = 1; $i <= 3; $i++) {
                 $kapster = User::create([
                     'nama' => "Kapster " . $faker->firstName,
@@ -59,7 +54,7 @@ class DataDummyBaruSeeder extends Seeder
                     'password' => Hash::make('password123'),
                     'no_hp' => "0852" . rand(10000000, 99999999),
                     'role' => 'Kapster',
-                    'foto' => $kapsterFotos[$i - 1] ?? '/images/kapster/default.jpg',
+                    'foto' => null,
                 ]);
                 $kapster->assignRole('Kapster');
                 $users['Kapster'][] = $kapster;
@@ -69,7 +64,7 @@ class DataDummyBaruSeeder extends Seeder
             for ($i = 1; $i <= 10; $i++) {
                 $pelanggan = User::create([
                     'nama' => $faker->name,
-                    'email' => "pelanggan{$i}@example.com",
+                    'email' => "pelanggan{$i}@gmail.com",
                     'password' => Hash::make('password123'),
                     'no_hp' => "0812" . rand(10000000, 99999999),
                     'role' => 'Pelanggan',
@@ -231,7 +226,7 @@ class DataDummyBaruSeeder extends Seeder
             // 7. Pengaturan
             $pengaturans = [
                 ['key' => 'nama_toko', 'value' => 'Ran Cukurin Premium Barbershop'],
-                ['key' => 'alamat_toko', 'value' => 'Jl. Jendral Sudirman No. 123, Jakarta'],
+                ['key' => 'alamat_toko', 'value' => 'Jl. Baru Perjuangan No.89M, RT.002/RW.008, Marga Mulya, Kec. Bekasi Utara, Kota Bekasi, Jawa Barat 17143'],
                 ['key' => 'no_telp', 'value' => '081234567890'],
                 ['key' => 'jam_buka', 'value' => '09:00 - 21:00'],
             ];

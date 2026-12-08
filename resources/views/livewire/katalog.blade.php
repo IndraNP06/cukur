@@ -133,7 +133,11 @@ new #[Layout('components.layouts.blank')] #[Title('Katalog Layanan & Profil Kaps
  <div class="lg:w-1/3 p-5 lg:p-5 flex flex-col gap-4 lg:gap-5 border-b lg:border-b-0 lg:border-r border-surface-container-high">
  <div class="flex items-start gap-4">
  <div class="w-16 h-16 rounded-full overflow-hidden shadow-md flex items-center justify-center shrink-0 border-2 border-primary/30 bg-surface-container">
+ @if($kapster->foto_url)
  <img src="{{ $kapster->foto_url }}" alt="{{ $kapster->nama }}" class="w-full h-full object-cover">
+ @else
+ <span class="font-headline-md text-xl font-bold text-primary">{{ strtoupper(substr($kapster->nama, 0, 1)) }}</span>
+ @endif
  </div>
  <div>
  <h3 class="font-headline-md text-on-surface text-headline-md">{{ $kapster->nama }}</h3>
@@ -195,10 +199,10 @@ new #[Layout('components.layouts.blank')] #[Title('Katalog Layanan & Profil Kaps
  <div class="space-y-6">
  <h4 class="font-label-md text-label-md text-primary uppercase tracking-widest">Contact Details</h4>
  <div class="space-y-4">
- <div class="flex items-start gap-3">
- <span class="material-symbols-outlined text-on-surface-variant">location_on</span>
- <span class="text-on-surface-variant">Jl. Senopati No. 42, Jakarta Selatan</span>
- </div>
+ <a href="https://maps.app.goo.gl/zah6z3KzpGJvDfKV8" target="_blank" class="flex items-start gap-3 text-on-surface-variant hover:text-primary transition-colors">
+ <span class="material-symbols-outlined">location_on</span>
+ <span>Jl. Baru Perjuangan No.89M, RT.002/RW.008, Marga Mulya, Kec. Bekasi Utara, Kota Bekasi, Jawa Barat 17143</span>
+ </a>
  </div>
  </div>
  

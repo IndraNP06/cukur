@@ -47,14 +47,14 @@ class DummyDataSeeder extends Seeder
             ],
             [
                 'nama' => 'Dodi Pelanggan',
-                'email' => 'pelanggan@example.com',
+                'email' => 'pelanggan@gmail.com',
                 'password' => Hash::make('password123'),
                 'no_hp' => '081234567893',
                 'role' => 'Pelanggan',
             ],
             [
                 'nama' => 'Joko Pelanggan 2',
-                'email' => 'pelanggan2@example.com',
+                'email' => 'pelanggan2@gmail.com',
                 'password' => Hash::make('password123'),
                 'no_hp' => '081234567894',
                 'role' => 'Pelanggan',

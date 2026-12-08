@@ -585,8 +585,15 @@ new #[Layout('components.layouts.blank')] #[Title('Ran CukurIn - Precision in Ev
  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-5">
  @foreach($kapsters as $kapster)
  <div class="group cursor-pointer">
- <div class="relative w-full aspect-[3/4] rounded-xl overflow-hidden mb-4 bg-surface-container border border-outline">
+ <div class="relative w-full aspect-[3/4] rounded-xl overflow-hidden mb-4 bg-surface-container border border-outline flex items-center justify-center">
+ @if($kapster->foto_url)
  <img src="{{ $kapster->foto_url }}" alt="{{ $kapster->nama }}" class="w-full h-full object-cover object-top transition-transform duration-700 group-hover:scale-105 filter grayscale group-hover:grayscale-0">
+ @else
+ <div class="w-full h-full flex flex-col items-center justify-center bg-gradient-to-b from-surface-container-high to-surface-container-lowest text-primary/80">
+ <span class="material-symbols-outlined text-[72px] mb-2">content_cut</span>
+ <span class="font-headline-md text-2xl font-bold tracking-wider uppercase text-on-surface">{{ strtoupper(substr($kapster->nama, 0, 2)) }}</span>
+ </div>
+ @endif
  
  <div class="absolute inset-0 bg-gradient-to-t from-slate-900 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-4">
  <a href="{{ route('booking.wizard') }}" class="w-full border-2 border-primary text-primary hover:bg-primary hover:text-on-primary font-label-md py-2.5 rounded-lg font-bold transition-colors text-center block">
@@ -660,9 +667,9 @@ new #[Layout('components.layouts.blank')] #[Title('Ran CukurIn - Precision in Ev
  <div class="space-y-4 lg:ml-auto">
  <h4 class="font-headline-md text-xl text-on-background font-semibold mb-4 text-headline-md">Lokasi Kami</h4>
  <ul class="space-y-3">
- <li><a class="text-on-surface-variant hover:text-primary transition-colors flex items-start gap-3" href="https://maps.google.com" target="_blank">
+ <li><a class="text-on-surface-variant hover:text-primary transition-colors flex items-start gap-3" href="https://maps.app.goo.gl/zah6z3KzpGJvDfKV8" target="_blank">
  <span class="material-symbols-outlined text-[20px] mt-0.5">location_on</span>
- <span class="leading-relaxed">Jl. Senopati No. 42<br>Jakarta Selatan, 12190</span>
+ <span class="leading-relaxed">Jl. Baru Perjuangan No.89M, RT.002/RW.008<br>Marga Mulya, Kec. Bekasi Utara<br>Kota Bekasi, Jawa Barat 17143</span>
  </a></li>
  </ul>
  </div>

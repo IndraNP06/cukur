@@ -27,7 +27,7 @@ new #[Layout('components.layouts.admin')] #[Title('Pengaturan Sistem - Ran Cukur
         if (empty($this->form)) {
             $this->form = [
                 'nama_toko' => 'Ran CukurIn',
-                'alamat_toko' => 'Jl. Contoh No. 123',
+                'alamat_toko' => 'Jl. Baru Perjuangan No.89M, RT.002/RW.008, Marga Mulya, Kec. Bekasi Utara, Kota Bekasi, Jawa Barat 17143',
                 'no_hp_toko' => '081234567890',
                 'jam_buka' => '09:00',
                 'jam_tutup' => '21:00',

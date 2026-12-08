@@ -20,15 +20,20 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        if (app()->environment('production') || isset($_SERVER['HTTP_X_FORWARDED_PROTO'])) {
-            URL::forceScheme('https');
-        }
+        $host = $_SERVER['HTTP_X_FORWARDED_HOST'] ?? $_SERVER['HTTP_HOST'] ?? '';
+        $isLocalHost = str_contains($host, '127.0.0.1') || str_contains($host, 'localhost');
 
-        // Otomatis sesuaikan Root URL untuk Vercel Serverless agar tautan email (verifikasi & reset password) akurat
-        if (isset($_SERVER['HTTP_X_FORWARDED_HOST']) || isset($_SERVER['HTTP_HOST'])) {
-            $host = $_SERVER['HTTP_X_FORWARDED_HOST'] ?? $_SERVER['HTTP_HOST'];
-            $proto = (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'http') ? 'http' : 'https';
-            URL::forceRootUrl($proto . '://' . $host);
+        if ($isLocalHost) {
+            URL::forceScheme('http');
+            URL::forceRootUrl('http://' . $host);
+        } else {
+            if (app()->environment('production') || isset($_SERVER['HTTP_X_FORWARDED_PROTO'])) {
+                URL::forceScheme('https');
+            }
+            if ($host) {
+                $proto = (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'http') ? 'http' : 'https';
+                URL::forceRootUrl($proto . '://' . $host);
+            }
         }
 
         // Daftarkan observer sinkronisasi Google Sheets otomatis untuk semua model utama

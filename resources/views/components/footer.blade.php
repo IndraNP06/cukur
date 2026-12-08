@@ -20,10 +20,10 @@
  <div class="space-y-6">
  <h4 class="font-label-md text-label-md text-primary uppercase tracking-widest">Contact Details</h4>
  <div class="space-y-4">
- <div class="flex items-start gap-3">
- <span class="material-symbols-outlined text-on-surface-variant">location_on</span>
- <span class="text-on-surface-variant">Jl. Senopati No. 42, Jakarta Selatan</span>
- </div>
+ <a href="https://maps.app.goo.gl/zah6z3KzpGJvDfKV8" target="_blank" class="flex items-start gap-3 text-on-surface-variant hover:text-primary transition-colors">
+ <span class="material-symbols-outlined">location_on</span>
+ <span>Jl. Baru Perjuangan No.89M, RT.002/RW.008, Marga Mulya, Kec. Bekasi Utara, Kota Bekasi, Jawa Barat 17143</span>
+ </a>
  </div>
  </div>
  <div class="space-y-6">
