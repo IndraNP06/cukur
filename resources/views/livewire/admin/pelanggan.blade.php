@@ -230,7 +230,7 @@ new #[Layout('components.layouts.admin')] #[Title('Kelola Pelanggan - Ran CukurI
  </table>
  </div>
  <div class="p-4 border-t border-surface-container-high">
- {{ $Pelangganfs->links() }}
+ <x-simple-pagination :paginator="$Pelangganfs" />
  </div>
  </section>
  @else

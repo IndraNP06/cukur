@@ -3,6 +3,7 @@
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Volt\Component;
+use Livewire\WithPagination;
 use App\Models\AntreanPemesanan;
 use App\Models\User;
 use Carbon\Carbon;
@@ -10,6 +11,7 @@ use App\Models\Layanan;
 use Illuminate\Support\Str;
 
 new #[Layout('components.layouts.admin')] #[Title('Antrean Terpadu - Ran Cukurin')] class extends Component {
+    use WithPagination;
     public $filterKapster = 'all';
     public $filterTanggal = 'all'; // 'all' (Semua Aktif), 'today', 'tomorrow', 'history', 'custom'
     public $customTanggal = '';
@@ -528,7 +530,7 @@ new #[Layout('components.layouts.admin')] #[Title('Antrean Terpadu - Ran Cukurin
         }
 
         $totalMenungguCount = $menungguQuery->count();
-        $menunggu = $menungguQuery->orderBy('tanggal', 'asc')->orderBy('waktu_estimasi_mulai', 'asc')->take(30)->get();
+        $menunggu = $menungguQuery->orderBy('tanggal', 'asc')->orderBy('waktu_estimasi_mulai', 'asc')->paginate(6, ['*'], 'menungguPage');
 
         // 3. Selesai:
         $selesaiQuery = (clone $baseQuery)->where('status', 'Selesai');
@@ -543,7 +545,7 @@ new #[Layout('components.layouts.admin')] #[Title('Antrean Terpadu - Ran Cukurin
         }
 
         $totalSelesaiCount = $selesaiQuery->count();
-        $selesai = $selesaiQuery->orderByDesc('updated_at')->take(30)->get();
+        $selesai = $selesaiQuery->orderByDesc('updated_at')->paginate(6, ['*'], 'selesaiPage');
 
         $walkInTanggal = now()->format('Y-m-d');
         if ($this->filterTanggal === 'tomorrow') {
@@ -920,6 +922,9 @@ new #[Layout('components.layouts.admin')] #[Title('Antrean Terpadu - Ran Cukurin
                     </div>
                 @endforelse
             </div>
+            @if($menunggu->hasPages())
+                <x-simple-pagination :paginator="$menunggu" pageName="menungguPage" />
+            @endif
         </div>
 
         <!-- Column 2: Sedang Diproses -->
@@ -1081,6 +1086,9 @@ new #[Layout('components.layouts.admin')] #[Title('Antrean Terpadu - Ran Cukurin
                     </div>
                 @endforelse
             </div>
+            @if($selesai->hasPages())
+                <x-simple-pagination :paginator="$selesai" pageName="selesaiPage" />
+            @endif
         </div>
     </div>
 

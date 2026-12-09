@@ -259,7 +259,7 @@ new #[Layout('components.layouts.admin')] #[Title('Kelola Layanan - Ran Cukurin'
  </table>
  </div>
  <div class="px-4 lg:px-5 py-4 bg-surface-container-high border-t border-white/5">
- {{ $layanans->links() }}
+ <x-simple-pagination :paginator="$layanans" />
  </div>
  </div>
 

@@ -22,6 +22,7 @@ new #[Layout('components.layouts.app')] #[Title('Buat Kata Sandi Baru - Ran Cuku
 
     public function resetPassword()
     {
+        $this->email = strtolower(trim($this->email));
         $this->validate([
             'token' => ['required'],
             'email' => ['required', 'email'],

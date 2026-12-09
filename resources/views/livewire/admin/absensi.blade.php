@@ -854,7 +854,7 @@ new #[Layout('components.layouts.admin')] #[Title('Kelola Absensi Kehadiran - Ra
                     </div>
 
                     <div class="p-4 border-t border-surface-container-highest bg-surface-container-high/40">
-                        {{ $absensis->links() }}
+                        <x-simple-pagination :paginator="$absensis" />
                     </div>
                 @else
                     <div class="p-12 text-center flex flex-col items-center justify-center gap-3">

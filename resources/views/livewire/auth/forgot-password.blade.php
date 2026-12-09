@@ -12,6 +12,7 @@ new #[Layout('components.layouts.app')] #[Title('Lupa Kata Sandi - Ran CukurIn')
 
     public function sendPasswordResetLink()
     {
+        $this->email = strtolower(trim($this->email));
         $this->validate(['email' => ['required', 'email']]);
 
         $status = Password::broker()->sendResetLink(

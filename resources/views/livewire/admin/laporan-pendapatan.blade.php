@@ -161,12 +161,12 @@ new #[Layout('components.layouts.admin')] #[Title('Laporan Pendapatan - Ran Cuku
             ->sum('subtotal');
         $pendapatanLayanan = $totalPendapatanKotor - $pendapatanProduk;
 
-        // Paginate daftar transaksi untuk tabel (25 per halaman)
+        // Paginate daftar transaksi untuk tabel (10 per halaman agar ringkas)
         $transaksis = (clone $transaksisQuery)
             ->with(['detailTransaksi', 'antrean.pelanggan', 'antrean.layanan', 'antrean.kapster', 'kasir'])
             ->orderBy('tanggal_bayar', 'desc')
             ->orderBy('id', 'desc')
-            ->paginate(25);
+            ->paginate(10);
 
         // Selected Transaksi untuk modal struk
         $selectedTransaksi = null;
@@ -572,9 +572,7 @@ new #[Layout('components.layouts.admin')] #[Title('Laporan Pendapatan - Ran Cuku
         </div>
 
         @if($transaksis->hasPages())
-            <div class="p-4 bg-surface-container-high border-t border-surface-container-highest">
-                {{ $transaksis->links() }}
-            </div>
+            <x-simple-pagination :paginator="$transaksis" />
         @endif
     </div>
 

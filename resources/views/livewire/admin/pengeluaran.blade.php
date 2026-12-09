@@ -160,7 +160,7 @@ new #[Layout('components.layouts.admin')] #[Title('Kas & Pengeluaran - Ran Cukur
                     <div class="font-label-md text-label-md">
                         Total Ditampilkan: <span class="font-bold text-error">Rp {{ number_format($pengeluarans->sum('nominal'), 0, ',', '.') }}</span>
                     </div>
-                    {{ $pengeluarans->links() }}
+                    <x-simple-pagination :paginator="$pengeluarans" />
                 </div>
             </section>
         @else

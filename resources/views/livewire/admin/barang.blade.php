@@ -401,7 +401,7 @@ new #[Layout('components.layouts.admin')] #[Title('Kelola Barang & Inventaris - 
     </div>
 
     <div class="mt-4">
-        {{ $barangs->links() }}
+        <x-simple-pagination :paginator="$barangs" />
     </div>
 
     <!-- Modal Form Tambah / Edit Barang -->

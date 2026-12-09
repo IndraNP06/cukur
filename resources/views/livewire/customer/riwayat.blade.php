@@ -250,7 +250,7 @@ new #[Layout('components.layouts.admin')] #[Title('Riwayat Transaksi - Ran Cukur
  
  <!-- Pagination -->
  <div class="mt-12 pt-8 border-t border-surface-variant/50">
- {{ $transaksi->links() }}
+ <x-simple-pagination :paginator="$transaksi" />
  </div>
  </div>
  </div>

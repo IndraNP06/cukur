@@ -308,7 +308,7 @@ new #[Layout('components.layouts.admin')] #[Title('Lapor Ekstra Barang & Mutasi 
             </table>
         </div>
         <div class="bg-surface-container-lowest p-4 flex flex-col md:flex-row items-center justify-between gap-4 mt-auto border-t border-outline-variant/20">
-            {{ $logs->links() }}
+            <x-simple-pagination :paginator="$logs" />
         </div>
     </div>
 

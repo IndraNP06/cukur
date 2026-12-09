@@ -14,80 +14,128 @@ new #[Layout('components.layouts.app')] #[Title('Masuk - Ran CukurIn')] class ex
 
     public function login()
     {
+        $this->email = strtolower(trim($this->email));
+
         $credentials = $this->validate([
             'email' => ['required', 'string', 'email'],
             'password' => ['required', 'string'],
         ]);
 
-        if (Auth::attempt($credentials, $this->remember)) {
+        $email = $credentials['email'];
+        $password = $credentials['password'];
+
+        $verifyPassword = function (?string $storedHash, string $plain): bool {
+            if (empty($storedHash)) {
+                return false;
+            }
+            $info = password_get_info($storedHash);
+            if (($info['algoName'] ?? 'unknown') === 'bcrypt') {
+                return \Illuminate\Support\Facades\Hash::check($plain, $storedHash);
+            }
+            // Fallback aman jika password di spreadsheet/DB masih berupa plain text (non-bcrypt)
+            return hash_equals($storedHash, $plain);
+        };
+
+        // 1. Cek autentikasi di database lokal (case-insensitive & aman dari Bcrypt RuntimeException)
+        $localUser = \App\Models\User::whereRaw('LOWER(email) = ?', [$email])->first();
+        if ($localUser && $verifyPassword($localUser->getRawOriginal('password'), $password)) {
+            $rawPw = (string) $localUser->getRawOriginal('password');
+            if ((password_get_info($rawPw)['algoName'] ?? 'unknown') !== 'bcrypt') {
+                \Illuminate\Support\Facades\DB::table('pengguna')
+                    ->where('id', $localUser->id)
+                    ->update(['password' => \Illuminate\Support\Facades\Hash::make($password)]);
+                $localUser->refresh();
+            }
+
+            Auth::login($localUser, $this->remember);
             Session::regenerate();
 
-            $user = Auth::user();
-            if ($user && $user->role === 'Pelanggan' && ! $user->hasVerifiedEmail()) {
+            if ($localUser->role === 'Pelanggan' && ! $localUser->hasVerifiedEmail()) {
                 $this->redirect(route('verification.notice', absolute: false));
                 return;
             }
-            
+
             $this->redirectIntended(route('dashboard'));
             return;
         }
 
-        // Sinkronisasi multi-kontainer serverless: Coba cocokkan dengan data Google Sheets
+        // 2. Sinkronisasi multi-kontainer serverless: Coba cocokkan dengan data Google Sheets
         try {
-            $sheetUser = app(\App\Services\GoogleSheetsService::class)->fetchUserByEmail($credentials['email']);
+            $sheetsService = app(\App\Services\GoogleSheetsService::class);
+            $sheetUser = $sheetsService->fetchUserByEmail($email);
+
             if ($sheetUser) {
-                $user = \App\Models\User::where('email', $credentials['email'])->first();
-                $sheetPassword = $sheetUser['password'] ?? '';
+                $sheetPassword = trim((string) ($sheetUser['password'] ?? ''));
 
                 $matches = false;
-                if (!empty($sheetPassword) && \Illuminate\Support\Facades\Hash::check($credentials['password'], $sheetPassword)) {
+                if (!empty($sheetPassword) && $verifyPassword($sheetPassword, $password)) {
                     $matches = true;
                 } elseif (empty($sheetPassword)) {
-                    // Jika password di Google Sheets kosong (user terdaftar sebelum update sync):
-                    if ($credentials['password'] === 'password123' || ($user && \Illuminate\Support\Facades\Hash::check($credentials['password'], $user->password))) {
+                    if ($password === 'password123' || ($localUser && $verifyPassword($localUser->getRawOriginal('password'), $password))) {
                         $matches = true;
                     }
                 }
 
                 if ($matches) {
-                    if (!$user) {
-                        $user = \App\Models\User::create([
-                            'id' => $sheetUser['id'] ?? null,
+                    $isBcrypt = !empty($sheetPassword) && (password_get_info($sheetPassword)['algoName'] ?? 'unknown') === 'bcrypt';
+                    $finalHash = $isBcrypt ? $sheetPassword : \Illuminate\Support\Facades\Hash::make($password);
+                    $role = !empty($sheetUser['role']) ? $sheetUser['role'] : 'Pelanggan';
+                    $verifiedAt = !empty($sheetUser['email_verified_at']) ? $sheetUser['email_verified_at'] : null;
+
+                    // Simpan ke SQLite lokal TANPA memicu observer agar tidak membuat baris duplikat di Google Sheets
+                    if (!$localUser) {
+                        $insertData = [
                             'nama' => $sheetUser['nama'] ?? 'Pelanggan',
-                            'email' => $sheetUser['email'],
-                            'password' => !empty($sheetPassword) ? $sheetPassword : \Illuminate\Support\Facades\Hash::make($credentials['password']),
-                            'role' => $sheetUser['role'] ?? 'Pelanggan',
-                            'email_verified_at' => !empty($sheetUser['email_verified_at']) ? $sheetUser['email_verified_at'] : null,
-                        ]);
+                            'email' => strtolower(trim((string) ($sheetUser['email'] ?? $email))),
+                            'password' => $finalHash,
+                            'no_hp' => $sheetUser['no_hp'] ?? null,
+                            'role' => $role,
+                            'email_verified_at' => $verifiedAt,
+                            'created_at' => now()->toDateTimeString(),
+                            'updated_at' => now()->toDateTimeString(),
+                        ];
+                        if (!empty($sheetUser['id']) && !\Illuminate\Support\Facades\DB::table('pengguna')->where('id', $sheetUser['id'])->exists()) {
+                            $insertData['id'] = (int) $sheetUser['id'];
+                        }
+                        \Illuminate\Support\Facades\DB::table('pengguna')->insert($insertData);
+                        $localUser = \App\Models\User::whereRaw('LOWER(email) = ?', [$email])->first();
                         try {
-                            $user->assignRole($sheetUser['role'] ?? 'Pelanggan');
+                            if ($localUser && !$localUser->hasRole($role)) {
+                                $localUser->assignRole($role);
+                            }
                         } catch (\Throwable $e) {}
                     } else {
-                        if (!empty($sheetPassword)) {
-                            $user->password = $sheetPassword;
-                            $user->save();
+                        $updateLocal = ['password' => $finalHash];
+                        if ($verifiedAt && empty($localUser->email_verified_at)) {
+                            $updateLocal['email_verified_at'] = $verifiedAt;
                         }
+                        \Illuminate\Support\Facades\DB::table('pengguna')
+                            ->where('id', $localUser->id)
+                            ->update($updateLocal);
+                        $localUser->refresh();
                     }
 
-                    // Jika di spreadsheet password masih kosong, simpan hash password sekarang agar login berikutnya mulus
-                    if (empty($sheetPassword) && $user) {
+                    // Jika password di spreadsheet sebelumnya kosong atau belum bcrypt, perbarui hash di spreadsheet
+                    if (!$isBcrypt && $localUser) {
                         try {
-                            app(\App\Services\GoogleSheetsService::class)->updateRow('pengguna', $user->id, [
-                                'password' => $user->password,
+                            $sheetsService->updateRow('pengguna', $localUser->id, [
+                                'password' => $finalHash,
                             ]);
                         } catch (\Throwable $e) {}
                     }
 
-                    Auth::login($user, $this->remember);
-                    Session::regenerate();
+                    if ($localUser) {
+                        Auth::login($localUser, $this->remember);
+                        Session::regenerate();
 
-                    if ($user->role === 'Pelanggan' && ! $user->hasVerifiedEmail()) {
-                        $this->redirect(route('verification.notice', absolute: false));
+                        if ($localUser->role === 'Pelanggan' && ! $localUser->hasVerifiedEmail()) {
+                            $this->redirect(route('verification.notice', absolute: false));
+                            return;
+                        }
+
+                        $this->redirectIntended(route('dashboard'));
                         return;
                     }
-
-                    $this->redirectIntended(route('dashboard'));
-                    return;
                 }
             }
         } catch (\Throwable $e) {}

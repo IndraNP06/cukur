@@ -9,10 +9,12 @@ use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Volt\Component;
+use Livewire\WithPagination;
 
 new #[Layout('components.layouts.admin')]
     #[Title('Dashboard Kapster - Ran CukurIn')]
     class extends Component {
+    use WithPagination;
     public $filterTanggal = 'upcoming'; // 'upcoming', 'today', 'tomorrow', 'all', 'custom'
     public $customTanggal = '';
     public $filterStatus = 'active'; // 'active', 'Menunggu', 'Diproses', 'Selesai', 'all'
@@ -27,6 +29,10 @@ new #[Layout('components.layouts.admin')]
     {
     }
 
+    public function updatedFilterTanggal() { $this->resetPage(); }
+    public function updatedCustomTanggal() { $this->resetPage(); }
+    public function updatedFilterStatus() { $this->resetPage(); }
+
     public function syncFromSheets()
     {
         try {
@@ -40,9 +46,11 @@ new #[Layout('components.layouts.admin')]
 
     public function isOwner(): bool
     {
-        if (!auth()->check()) return false;
+        if (!auth()->check())
+            return false;
         $user = auth()->user();
-        if (in_array((int)$user->id, [1, 2])) return true;
+        if (in_array((int) $user->id, [1, 2]))
+            return true;
         $role = strtolower($user->role ?? '');
         if (str_contains($role, 'pemilik') || str_contains($role, 'owner') || str_contains($role, 'admin')) {
             return true;
@@ -56,7 +64,7 @@ new #[Layout('components.layouts.admin')]
     public function mulaiPengerjaan($id)
     {
         $antrean = AntreanPemesanan::find($id);
-        $canManage = $this->isOwner() || ((int)($antrean->kapster_id ?? 0) === (int)auth()->id());
+        $canManage = $this->isOwner() || ((int) ($antrean->kapster_id ?? 0) === (int) auth()->id());
         if ($antrean && $canManage && $antrean->status === 'Menunggu') {
             $antrean->status = 'Diproses';
             $antrean->waktu_mulai_aktual = now()->format('H:i:s');
@@ -67,7 +75,7 @@ new #[Layout('components.layouts.admin')]
     public function selesaiPengerjaanLangsung($id)
     {
         $antrean = AntreanPemesanan::find($id);
-        $canManage = $this->isOwner() || ((int)($antrean->kapster_id ?? 0) === (int)auth()->id());
+        $canManage = $this->isOwner() || ((int) ($antrean->kapster_id ?? 0) === (int) auth()->id());
         if ($antrean && $canManage && $antrean->status === 'Diproses') {
             $antrean->status = 'Selesai';
             $antrean->waktu_selesai_aktual = now()->format('H:i:s');
@@ -84,11 +92,11 @@ new #[Layout('components.layouts.admin')]
     {
         $this->resetValidation();
         $this->reset(['walkInName', 'walkInLayanan']);
-        $this->walkInTime = now()->format('H:i:s');
+        $this->walkInTime = now()->format('H:i');
         $this->showWalkInModal = true;
     }
 
-        public function setWalkInTime($time)
+    public function setWalkInTime($time)
     {
         $this->walkInTime = $time;
         $this->resetErrorBag('walkInTime');
@@ -156,7 +164,8 @@ new #[Layout('components.layouts.admin')]
 
             try {
                 $antrean->potongStokBahan();
-            } catch (\Throwable $e) {}
+            } catch (\Throwable $e) {
+            }
 
             try {
                 app(\App\Services\GoogleSheetsService::class)->appendRow('antrean_pemesanan', [
@@ -231,7 +240,37 @@ new #[Layout('components.layouts.admin')]
         $orders = $ordersQuery
             ->orderBy('tanggal', 'asc')
             ->orderBy('waktu_estimasi_mulai', 'asc')
-            ->get();
+            ->paginate(6);
+
+        // Hitung slot ter-booking & deteksi bentrok untuk Walk-In Modal Kapster
+        $walkInTanggal = $today;
+        if ($this->filterTanggal === 'tomorrow') {
+            $walkInTanggal = $tomorrow;
+        } elseif ($this->filterTanggal === 'custom' && !empty($this->customTanggal)) {
+            $walkInTanggal = $this->customTanggal;
+        }
+
+        $walkInBookedSlots = AntreanPemesanan::getBookedSlots($walkInTanggal, $user->id);
+
+        $walkInDurasi = 30;
+        if ($this->walkInLayanan) {
+            $l = Layanan::find($this->walkInLayanan);
+            if ($l) {
+                $walkInDurasi = $l->estimasi_durasi_menit;
+            }
+        }
+
+        $walkInConflict = null;
+        $walkInEstimasiSelesai = null;
+        if (!empty($this->walkInTime)) {
+            $walkInConflict = AntreanPemesanan::checkConflict($walkInTanggal, $this->walkInTime, $walkInDurasi, $user->id);
+            try {
+                $rawParts = explode(':', trim($this->walkInTime));
+                $pStart = Carbon::createFromFormat('H:i', sprintf('%02d:%02d', (int)($rawParts[0] ?? 0), (int)($rawParts[1] ?? 0)));
+                $walkInEstimasiSelesai = $pStart->copy()->addMinutes($walkInDurasi)->format('H:i');
+            } catch (\Throwable $e) {
+            }
+        }
 
         return [
             'shiftHariIni' => $shiftHariIni,
@@ -242,6 +281,9 @@ new #[Layout('components.layouts.admin')]
             'orders' => $orders,
             'today' => $today,
             'tomorrow' => $tomorrow,
+            'walkInBookedSlots' => $walkInBookedSlots,
+            'walkInConflict' => $walkInConflict,
+            'walkInEstimasiSelesai' => $walkInEstimasiSelesai,
             'layanans' => Layanan::where('is_active', true)->get(),
             'timeSlots' => [
                 '09:00',
@@ -522,7 +564,8 @@ new #[Layout('components.layouts.admin')]
                                     <div class="flex flex-col min-w-0">
                                         <div class="flex items-center gap-2 flex-wrap">
                                             <h3 class="text-base font-bold text-on-surface truncate">
-                                                {{ optional($order->pelanggan)->nama ?? 'Pelanggan Umum' }}</h3>
+                                                {{ optional($order->pelanggan)->nama ?? 'Pelanggan Umum' }}
+                                            </h3>
                                             <span
                                                 class="font-mono text-xs px-2 py-0.5 rounded font-bold {{ $order->tipe_antrean === 'Online' ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30' : 'bg-purple-500/20 text-purple-400 border border-purple-500/30' }}">
                                                 {{ $order->nomor_antrean }}
@@ -596,6 +639,12 @@ new #[Layout('components.layouts.admin')]
                         </div>
                     @endforelse
                 </div>
+
+                @if($orders->hasPages())
+                    <div class="rounded-xl overflow-hidden border border-outline-variant/30 mt-2">
+                        <x-simple-pagination :paginator="$orders" />
+                    </div>
+                @endif
             </section>
 
             <!-- Right Column: Aksi Cepat & Info Kapster (col-span-1) -->
@@ -666,10 +715,13 @@ new #[Layout('components.layouts.admin')]
 
     <!-- Walk-In Modal untuk Kapster -->
     @if($showWalkInModal)
-        <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4 md:p-6 overflow-y-auto">
-            <div class="w-full max-w-xl bg-surface-container-high rounded-2xl shadow-2xl overflow-hidden border border-outline-variant/40 animate-[scale-up_0.2s_ease-out] max-h-[92vh] sm:max-h-[90vh] flex flex-col">
+        <div
+            class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4 md:p-6 overflow-y-auto">
+            <div
+                class="w-full max-w-xl bg-surface-container-high rounded-2xl shadow-2xl overflow-hidden border border-outline-variant/40 animate-[scale-up_0.2s_ease-out] max-h-[92vh] sm:max-h-[90vh] flex flex-col">
                 <!-- Header -->
-                <div class="flex items-center justify-between px-4 py-3.5 sm:px-5 sm:py-4 bg-surface-container-highest border-b border-outline-variant/30 shrink-0">
+                <div
+                    class="flex items-center justify-between px-4 py-3.5 sm:px-5 sm:py-4 bg-surface-container-highest border-b border-outline-variant/30 shrink-0">
                     <div class="flex items-center gap-2">
                         <span class="material-symbols-outlined text-primary text-xl">person_add</span>
                         <h2 class="font-bold text-lg text-on-surface">Tambah Antrean Walk-In (Job Anda)</h2>
@@ -693,7 +745,8 @@ new #[Layout('components.layouts.admin')]
                     <!-- Service & Barber Row -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                         <div class="space-y-1.5">
-                            <label class="block text-xs uppercase font-bold text-on-surface-variant tracking-wider">Layanan</label>
+                            <label
+                                class="block text-xs uppercase font-bold text-on-surface-variant tracking-wider">Layanan</label>
                             <select wire:model="walkInLayanan"
                                 class="w-full bg-surface-container text-on-surface text-sm px-3.5 py-2.5 rounded-xl border border-outline-variant/40 focus:outline-none focus:border-primary transition-colors">
                                 <option value="">Pilih Layanan</option>
@@ -717,15 +770,18 @@ new #[Layout('components.layouts.admin')]
                     <div class="p-4 rounded-xl bg-surface-container border border-outline-variant/30 space-y-3">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div>
-                                <label class="block text-xs uppercase font-bold text-on-surface-variant tracking-wider">Jam Mulai (Manual)</label>
+                                <label class="block text-xs uppercase font-bold text-on-surface-variant tracking-wider">Jam
+                                    Mulai (Manual)</label>
                                 <p class="text-[11px] text-on-surface-variant">Atur jam mulai pengerjaan job Anda.</p>
                             </div>
                             <div class="flex items-center gap-2">
                                 <div class="relative">
-                                    <input type="time" wire:model.live.debounce.300ms="walkInTime" class="bg-surface-container-high border {{ $walkInConflict ? 'border-rose-500 text-rose-400' : 'border-outline-variant/50 text-primary' }} focus:border-primary rounded-xl px-3 py-2 text-center text-base font-mono font-bold outline-none transition-all">
+                                    <input type="time" wire:model.live.debounce.300ms="walkInTime"
+                                        class="bg-surface-container-high border {{ $walkInConflict ? 'border-rose-500 text-rose-400' : 'border-outline-variant/50 text-primary' }} focus:border-primary rounded-xl px-3 py-2 text-center text-base font-mono font-bold outline-none transition-all">
                                 </div>
                                 @if($walkInEstimasiSelesai)
-                                    <div class="text-[11px] font-mono text-on-surface-variant bg-surface-container-highest px-2.5 py-2 rounded-xl whitespace-nowrap">
+                                    <div
+                                        class="text-[11px] font-mono text-on-surface-variant bg-surface-container-highest px-2.5 py-2 rounded-xl whitespace-nowrap">
                                         s/d <strong class="text-on-surface">{{ $walkInEstimasiSelesai }}</strong>
                                     </div>
                                 @endif
@@ -735,11 +791,14 @@ new #[Layout('components.layouts.admin')]
                         <!-- Quick Helper Buttons -->
                         <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-outline-variant/20">
                             <span class="text-[11px] text-on-surface-variant font-medium mr-1">Cepat:</span>
-                            <button type="button" wire:click="setWalkInTimeNow" class="px-2.5 py-1 rounded-lg bg-primary/15 hover:bg-primary/25 border border-primary/30 text-primary text-xs font-semibold flex items-center gap-1 transition-all">
-                                <span class="material-symbols-outlined text-[13px]">bolt</span> Sekarang ({{ now()->format('H:i') }})
+                            <button type="button" wire:click="setWalkInTimeNow"
+                                class="px-2.5 py-1 rounded-lg bg-primary/15 hover:bg-primary/25 border border-primary/30 text-primary text-xs font-semibold flex items-center gap-1 transition-all">
+                                <span class="material-symbols-outlined text-[13px]">bolt</span> Sekarang
+                                ({{ now()->format('H:i') }})
                             </button>
                             @foreach(['10:00', '12:00', '13:30', '15:00', '16:30', '18:00', '19:30'] as $preset)
-                                <button type="button" wire:click="setWalkInTime('{{ $preset }}')" class="px-2.5 py-1 rounded-lg {{ $walkInTime === $preset ? 'bg-primary text-on-primary font-bold' : 'bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-mono' }} text-xs transition-all">
+                                <button type="button" wire:click="setWalkInTime('{{ $preset }}')"
+                                    class="px-2.5 py-1 rounded-lg {{ $walkInTime === $preset ? 'bg-primary text-on-primary font-bold' : 'bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-mono' }} text-xs transition-all">
                                     {{ $preset }}
                                 </button>
                             @endforeach
@@ -748,7 +807,8 @@ new #[Layout('components.layouts.admin')]
 
                     <!-- Status Alert -->
                     @if($walkInConflict)
-                        <div class="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-200 text-xs flex items-start gap-2.5 animate-[fadeIn_0.2s_ease-out]">
+                        <div
+                            class="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-200 text-xs flex items-start gap-2.5 animate-[fadeIn_0.2s_ease-out]">
                             <span class="material-symbols-outlined text-rose-400 text-[18px] shrink-0 mt-0.5">event_busy</span>
                             <div class="space-y-0.5">
                                 <strong class="text-rose-300 font-bold block">Jadwal Bertabrakan!</strong>
@@ -756,19 +816,24 @@ new #[Layout('components.layouts.admin')]
                             </div>
                         </div>
                     @elseif(!empty($walkInTime) && $walkInEstimasiSelesai)
-                        <div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs flex items-center justify-between">
+                        <div
+                            class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs flex items-center justify-between">
                             <span class="flex items-center gap-1.5">
                                 <span class="material-symbols-outlined text-emerald-400 text-[16px]">check_circle</span>
-                                <span>Pukul <strong>{{ substr($walkInTime, 0, 5) }} - {{ $walkInEstimasiSelesai }} WIB</strong> tersedia</span>
+                                <span>Pukul <strong>{{ substr($walkInTime, 0, 5) }} - {{ $walkInEstimasiSelesai }} WIB</strong>
+                                    tersedia</span>
                             </span>
-                            <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono font-bold">Tersedia</span>
+                            <span
+                                class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono font-bold">Tersedia</span>
                         </div>
                     @endif
-                    @error('walkInTime') <span class="text-rose-400 text-xs block font-semibold">{{ $message }}</span> @enderror
+                    @error('walkInTime') <span class="text-rose-400 text-xs block font-semibold">{{ $message }}</span>
+                    @enderror
 
                     <!-- Penanda Jadwal yang Sudah Ter-booking -->
                     <div class="space-y-1.5 pt-1">
-                        <div class="flex items-center justify-between text-xs text-on-surface-variant font-bold uppercase tracking-wider">
+                        <div
+                            class="flex items-center justify-between text-xs text-on-surface-variant font-bold uppercase tracking-wider">
                             <span class="flex items-center gap-1 text-[11px]">
                                 <span class="material-symbols-outlined text-rose-400 text-[15px]">lock_clock</span>
                                 <span>Jadwal Job Anda Hari Ini ({{ count($walkInBookedSlots) }})</span>
@@ -780,7 +845,8 @@ new #[Layout('components.layouts.admin')]
                                     @php
                                         $isCurrent = $walkInConflict && isset($walkInConflict['slot']) && $walkInConflict['slot']['id'] === $slot['id'];
                                     @endphp
-                                    <div class="p-2 rounded-lg {{ $isCurrent ? 'bg-rose-500/25 border border-rose-500 text-rose-200' : 'bg-surface-container border border-rose-500/20 text-on-surface' }} text-xs font-mono">
+                                    <div
+                                        class="p-2 rounded-lg {{ $isCurrent ? 'bg-rose-500/25 border border-rose-500 text-rose-200' : 'bg-surface-container border border-rose-500/20 text-on-surface' }} text-xs font-mono">
                                         <div class="font-bold text-rose-300">{{ $slot['start'] }} - {{ $slot['end'] }}</div>
                                         <div class="text-[10px] text-on-surface-variant truncate">{{ $slot['layanan'] }}</div>
                                     </div>
@@ -794,7 +860,8 @@ new #[Layout('components.layouts.admin')]
                     </div>
                 </div>
                 <!-- Footer -->
-                <div class="px-4 py-3 sm:px-5 sm:py-3.5 bg-surface-container-highest border-t border-outline-variant/30 flex items-center justify-end gap-2 sm:gap-3 shrink-0">
+                <div
+                    class="px-4 py-3 sm:px-5 sm:py-3.5 bg-surface-container-highest border-t border-outline-variant/30 flex items-center justify-end gap-2 sm:gap-3 shrink-0">
                     <button wire:click="$set('showWalkInModal', false)" type="button"
                         class="px-4 py-2 text-xs font-semibold text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer">
                         Batal

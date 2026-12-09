@@ -7,8 +7,10 @@ use Carbon\Carbon;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Volt\Component;
+use Livewire\WithPagination;
 
 new #[Layout('components.layouts.admin')] #[Title('Laporan Kinerja - Ran CukurIn')] class extends Component {
+    use WithPagination;
     public $month;
     public $year;
     public $kapstersData = [];
@@ -124,11 +126,13 @@ new #[Layout('components.layouts.admin')] #[Title('Laporan Kinerja - Ran CukurIn
     public function selectKapster($id)
     {
         $this->selectedKapsterId = $id;
+        $this->resetPage();
     }
 
     public function openUlasanModal($id)
     {
         $this->selectedKapsterId = $id;
+        $this->resetPage();
         $this->showUlasanModal = true;
     }
 
@@ -140,22 +144,25 @@ new #[Layout('components.layouts.admin')] #[Title('Laporan Kinerja - Ran CukurIn
     public function setUlasanPeriod($period)
     {
         $this->filterUlasanPeriod = $period;
+        $this->resetPage();
     }
 
     public function updatedMonth()
     {
+        $this->resetPage();
         $this->loadData();
     }
     
     public function updatedYear()
     {
+        $this->resetPage();
         $this->loadData();
     }
 
     public function with()
     {
         $selectedKapster = collect($this->kapstersData)->firstWhere('id', $this->selectedKapsterId);
-        $ulasans = collect();
+        $ulasans = new \Illuminate\Pagination\LengthAwarePaginator([], 0, 6);
 
         if ($this->selectedKapsterId) {
             $query = Ulasan::where('kapster_id', $this->selectedKapsterId)
@@ -167,7 +174,7 @@ new #[Layout('components.layouts.admin')] #[Title('Laporan Kinerja - Ran CukurIn
                 $query->where('created_at', 'like', "$yearMonth%");
             }
 
-            $ulasans = $query->get();
+            $ulasans = $query->paginate(6);
         }
 
         return [
@@ -502,6 +509,12 @@ new #[Layout('components.layouts.admin')] #[Title('Laporan Kinerja - Ran CukurIn
                         </div>
                     @endforelse
                 </div>
+
+                @if($ulasans->hasPages())
+                    <div class="mt-5 relative z-10 rounded-xl overflow-hidden border border-outline-variant/20">
+                        <x-simple-pagination :paginator="$ulasans" />
+                    </div>
+                @endif
             </div>
         @endif
 

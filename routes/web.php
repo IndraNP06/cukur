@@ -86,7 +86,6 @@ Route::middleware(['auth'])->group(function () {
     Volt::route('/admin/konten', 'admin.konten')->name('admin.konten');
     Volt::route('/admin/pengaturan', 'admin.pengaturan')->name('admin.pengaturan');
     Volt::route('/staff/absensi', 'staff.absensi')->name('staff.absensi');
-    Volt::route('/admin/jadwal', 'admin.jadwal')->name('admin.jadwal');
     Volt::route('/admin/kinerja', 'admin.kinerja')->name('admin.kinerja');
     Volt::route('/pelanggan/dashboard', 'customer.dashboard')->name('customer.dashboard');
     Volt::route('/pelanggan/riwayat', 'customer.riwayat')->name('customer.riwayat');
@@ -144,3 +143,4 @@ Route::get('/sheets/push', function (\App\Services\GoogleSheetsService $sheetsSe
 });
 
 // Auth routes
+

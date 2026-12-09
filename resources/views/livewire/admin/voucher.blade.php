@@ -3,10 +3,12 @@
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Volt\Component;
+use Livewire\WithPagination;
 use App\Models\Voucher;
 use Carbon\Carbon;
 
 new #[Layout('components.layouts.admin')] #[Title('Kelola Promosi & Voucher - Ran Cukurin')] class extends Component {
+ use WithPagination;
  public $kode_voucher = '';
  public $tipe_diskon = 'Persen';
  public $nilai_diskon = '';
@@ -55,7 +57,9 @@ new #[Layout('components.layouts.admin')] #[Title('Kelola Promosi & Voucher - Ra
 
  public function with() {
  return [
- 'vouchers' => Voucher::latest()->get()
+ 'vouchers' => Voucher::latest()->paginate(6),
+ 'totalVoucherAktif' => Voucher::where('is_active', true)->count(),
+ 'totalVoucher' => Voucher::count(),
  ];
  }
 };
@@ -86,7 +90,7 @@ new #[Layout('components.layouts.admin')] #[Title('Kelola Promosi & Voucher - Ra
  <span class="material-symbols-outlined text-[18px] text-primary">local_offer</span>
  Voucher Aktif
  </div>
- <div class="font-headline-xl text-[56px] leading-none font-bold text-on-surface text-headline-xl">{{ $vouchers->where('is_active', true)->count() }}</div>
+ <div class="font-headline-xl text-[56px] leading-none font-bold text-on-surface text-headline-xl">{{ $totalVoucherAktif }}</div>
  </div>
  <svg class="w-12 h-14 relative z-10 text-primary/20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 100 40">
  <path d="M0,35 Q10,25 20,30 T40,20 T60,25 T80,10 T100,5" fill="none" stroke-linecap="round"></path>
@@ -100,7 +104,7 @@ new #[Layout('components.layouts.admin')] #[Title('Kelola Promosi & Voucher - Ra
  <span class="material-symbols-outlined text-[18px] text-secondary">confirmation_number</span>
  Total Voucher Terdaftar
  </div>
- <div class="font-headline-xl text-[56px] leading-none font-bold text-on-surface text-headline-xl">{{ $vouchers->count() }}</div>
+ <div class="font-headline-xl text-[56px] leading-none font-bold text-on-surface text-headline-xl">{{ $totalVoucher }}</div>
  </div>
  <svg class="w-12 h-12 relative z-10 text-secondary/20" viewBox="0 0 36 36">
  <path class="text-surface-container-highest" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-dasharray="100, 100" stroke-width="4"></path>
@@ -241,6 +245,9 @@ new #[Layout('components.layouts.admin')] #[Title('Kelola Promosi & Voucher - Ra
  <div class="p-4 lg:p-5 text-center text-on-surface-variant">Belum ada voucher terdaftar.</div>
  @endforelse
  </div>
+ @if($vouchers->hasPages())
+ <x-simple-pagination :paginator="$vouchers" />
+ @endif
  </div>
  </div>
  </div>

@@ -18,6 +18,8 @@ new #[Layout('components.layouts.app')] #[Title('Daftar Akun Baru - Ran CukurIn'
 
  public function register()
  {
+ $this->email = strtolower(trim($this->email));
+
  $validated = $this->validate([
  'name' => ['required', 'string', 'max:255'],
  'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],
@@ -27,6 +29,7 @@ new #[Layout('components.layouts.app')] #[Title('Daftar Akun Baru - Ran CukurIn'
  'terms.accepted' => 'Anda harus menyetujui syarat & ketentuan.'
  ]);
 
+ // User::create otomatis menyinkronkan 1 baris (termasuk hash password) ke Google Sheets melalui GoogleSheetsSyncObserver
  $user = User::create([
  'nama' => $this->name,
  'email' => $this->email,
@@ -36,17 +39,6 @@ new #[Layout('components.layouts.app')] #[Title('Daftar Akun Baru - Ran CukurIn'
  
  try {
      $user->assignRole('Pelanggan');
- } catch (\Throwable $e) {}
-
- try {
-     app(\App\Services\GoogleSheetsService::class)->appendRow('pengguna', [
-         'id' => $user->id,
-         'nama' => $user->nama,
-         'email' => $user->email,
-         'password' => $user->password,
-         'role' => 'Pelanggan',
-         'created_at' => now()->toDateTimeString(),
-     ]);
  } catch (\Throwable $e) {}
 
  event(new Registered($user));

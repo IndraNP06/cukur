@@ -115,6 +115,9 @@ new #[Layout('components.layouts.admin')] #[Title('Kelola Jadwal - Ran CukurIn')
 
  public function saveShift()
  {
+ if (!$this->selectedKapster) {
+ return;
+ }
  JadwalShift::updateOrCreate(
  ['kapster_id' => $this->selectedKapster->id, 'tanggal' => $this->selectedDate],
  [
@@ -135,6 +138,9 @@ new #[Layout('components.layouts.admin')] #[Title('Kelola Jadwal - Ran CukurIn')
 
  public function markHoliday()
  {
+ if (!$this->kapsters || $this->kapsters->isEmpty()) {
+ $this->kapsters = User::where('role', 'Kapster')->get();
+ }
  if ($this->holidayDate) {
  foreach ($this->kapsters as $kapster) {
  JadwalShift::updateOrCreate(
